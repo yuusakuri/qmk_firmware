@@ -46,6 +46,8 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      * fingers as Control shortcuts on WIN. The key left of Space is Fn0 as on
      * WIN, and the key left of Right Option is Control.
      * LANG2 and LANG1 are the Eisu and Kana keys of macOS.
+     * Command with the Fn arrows, Backspace, Delete, K, and , moves and
+     * deletes by word and line as Control does on WIN (see the key overrides).
      |-------+---+---+---+---+---+---+---+---+---+---+-------+-----+-------+---|
      | Esc   | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | -     | =   | \     | ` |
      |-------+---+---+---+---+---+---+---+---+---+---+-------+-----+-------+---|
@@ -92,6 +94,39 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_PPLS, KC_PMNS, KC_END, KC_PGDN, KC_DOWN, KC_TRNS, KC_TRNS,
         KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS)};
 // clang-format on
+
+// Text navigation on the MAC layer.
+// The key left of A is Command there, so the Windows and Linux text keys of
+// Control are sent as the macOS ones, and the same fingers do the same thing
+// on both layers. Shift is passed through, so Shift selects as it moves.
+//   Cmd + Fn + ; or '   -> Option + Left or Right  (previous or next word)
+//   Cmd + Fn + BS or `  -> Option + Backspace      (delete the previous word)
+//   Cmd + BS            -> Option + Delete         (delete the next word; BS sends Delete)
+//   Cmd + K or ,        -> Cmd + Left or Right     (start or end of the line)
+const key_override_t mac_word_left       = ko_make_basic(MOD_MASK_GUI, KC_LEFT, A(KC_LEFT));
+const key_override_t mac_word_right      = ko_make_basic(MOD_MASK_GUI, KC_RGHT, A(KC_RGHT));
+const key_override_t mac_delete_word_left  = ko_make_basic(MOD_MASK_GUI, KC_BSPC, A(KC_BSPC));
+const key_override_t mac_delete_word_right = ko_make_basic(MOD_MASK_GUI, KC_DEL, A(KC_DEL));
+const key_override_t mac_line_start      = ko_make_basic(MOD_MASK_GUI, KC_K, G(KC_LEFT));
+const key_override_t mac_line_end        = ko_make_basic(MOD_MASK_GUI, KC_COMM, G(KC_RGHT));
+
+const key_override_t *key_overrides[] = {
+    &mac_word_left, &mac_word_right, &mac_delete_word_left, &mac_delete_word_right, &mac_line_start, &mac_line_end,
+};
+
+// The overrides are for macOS only, so they follow the saved default layer.
+layer_state_t default_layer_state_set_user(layer_state_t state) {
+    if (layer_state_cmp(state, MAC)) {
+        key_override_on();
+    } else {
+        key_override_off();
+    }
+    return state;
+}
+
+void keyboard_post_init_user(void) {
+    default_layer_state_set_user(default_layer_state);
+}
 
 // Permissive Hold.
 // Allows the modifier to activate if another key is pressed and released

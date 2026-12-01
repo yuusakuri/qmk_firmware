@@ -46,6 +46,10 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      * fingers as Control shortcuts on WIN. The key left of Space is Fn0 as on
      * WIN, and the key left of Right Option is Control.
      * LANG2 and LANG1 are the Eisu and Kana keys of macOS.
+     * Command with the Fn arrows, Backspace, and Delete moves and deletes by
+     * word, Fn + K and , move to the start and end of the line, Command with
+     * them to the start and end of the document, and Right Control + L locks
+     * the screen (see the key overrides).
      |-------+---+---+---+---+---+---+---+---+---+---+-------+-----+-------+---|
      | Esc   | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | -     | =   | \     | ` |
      |-------+---+---+---+---+---+---+---+---+---+---+-------+-----+-------+---|
@@ -92,6 +96,72 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_PPLS, KC_PMNS, KC_END, KC_PGDN, KC_DOWN, KC_TRNS, KC_TRNS,
         KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS)};
 // clang-format on
+
+// Text navigation on the MAC layer.
+// The key left of A is Command there and the key right of Left Option is Fn,
+// so the Windows and Linux text keys are sent as their macOS equivalents.
+// Shift is passed through, so Shift selects as it moves.
+//   Cmd + Fn + ; or '   -> Option + Left or Right  (previous or next word)
+//   Cmd + Fn + BS or `  -> Option + Backspace      (delete the previous word)
+//   Cmd + BS            -> Option + Delete         (delete the next word; BS sends Delete)
+//   Fn + K or ,         -> Cmd + Left or Right     (start or end of the line; Fn + K and , are Home and End)
+//   Cmd + Fn + K or ,   -> Cmd + Up or Down        (start or end of the document)
+//   Right Control + L   -> Control + Cmd + Q       (lock the screen)
+// The replacement goes out in two reports: the modifiers first, then the key.
+// A tool between the keyboard and macOS, such as Karabiner-Elements, may
+// handle the key of a combined report before its modifiers, so Command + Left
+// would arrive instead of Option + Left.
+static bool mac_send_modifiers_first(bool activated, void *context) {
+    const uint16_t replacement = *(const uint16_t *)context;
+    if (activated) {
+        send_keyboard_report(); // The suppressed trigger modifiers go up alone.
+        register_code16(replacement);
+    } else {
+        unregister_code16(replacement);
+    }
+    return false;
+}
+
+// The suppressed modifiers are the trigger modifiers that the replacement does
+// not keep; a kept modifier, such as Command for Command + Up, stays pressed.
+#define MAC_OVERRIDE(name, mods, suppressed, trigger_key, replacement_key, negative)                               \
+    static const uint16_t name##_keycode = replacement_key;                                                          \
+    const key_override_t  name           = {.trigger_mods = mods, .layers = ~0, .negative_mod_mask = negative,       \
+                                            .suppressed_mods = suppressed, .options = ko_options_default,         \
+                                            .custom_action = mac_send_modifiers_first, .context = (void *)&name##_keycode, \
+                                            .trigger = trigger_key, .replacement = replacement_key, .enabled = NULL}
+
+MAC_OVERRIDE(mac_word_left, MOD_MASK_GUI, MOD_MASK_GUI, KC_LEFT, A(KC_LEFT), 0);
+MAC_OVERRIDE(mac_word_right, MOD_MASK_GUI, MOD_MASK_GUI, KC_RGHT, A(KC_RGHT), 0);
+MAC_OVERRIDE(mac_delete_word_left, MOD_MASK_GUI, MOD_MASK_GUI, KC_BSPC, A(KC_BSPC), 0);
+MAC_OVERRIDE(mac_delete_word_right, MOD_MASK_GUI, MOD_MASK_GUI, KC_DEL, A(KC_DEL), 0);
+MAC_OVERRIDE(mac_document_start, MOD_MASK_GUI, 0, KC_HOME, G(KC_UP), 0);
+MAC_OVERRIDE(mac_document_end, MOD_MASK_GUI, 0, KC_END, G(KC_DOWN), 0);
+// Without Command, Home and End move within the line instead of scrolling the document.
+MAC_OVERRIDE(mac_line_start, 0, 0, KC_HOME, G(KC_LEFT), MOD_MASK_GUI);
+MAC_OVERRIDE(mac_line_end, 0, 0, KC_END, G(KC_RGHT), MOD_MASK_GUI);
+// Only Right Control, the key left of Right Option, locks the screen.
+MAC_OVERRIDE(mac_lock_screen, MOD_BIT(KC_RCTL), MOD_BIT(KC_RCTL), KC_L, C(G(KC_Q)), 0);
+
+const key_override_t *key_overrides[] = {
+    &mac_word_left,      &mac_word_right,   &mac_delete_word_left, &mac_delete_word_right,
+    &mac_document_start, &mac_document_end, &mac_line_start,       &mac_line_end,
+    &mac_lock_screen,
+};
+
+// The overrides are for macOS only, so they follow the saved default layer.
+layer_state_t default_layer_state_set_user(layer_state_t state) {
+    if (layer_state_cmp(state, MAC)) {
+        key_override_on();
+    } else {
+        key_override_off();
+    }
+    return state;
+}
+
+void keyboard_post_init_user(void) {
+    default_layer_state_set_user(default_layer_state);
+}
 
 // Permissive Hold.
 // Allows the modifier to activate if another key is pressed and released

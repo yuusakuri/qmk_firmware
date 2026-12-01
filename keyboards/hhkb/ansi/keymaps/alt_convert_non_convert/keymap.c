@@ -47,7 +47,8 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      * WIN, and the key left of Right Option is Control.
      * LANG2 and LANG1 are the Eisu and Kana keys of macOS.
      * Command with the Fn arrows, Backspace, Delete, K, and , moves and
-     * deletes by word and line as Control does on WIN (see the key overrides).
+     * deletes by word and line as Control does on WIN, and Right Control + L
+     * locks the screen (see the key overrides).
      |-------+---+---+---+---+---+---+---+---+---+---+-------+-----+-------+---|
      | Esc   | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | -     | =   | \     | ` |
      |-------+---+---+---+---+---+---+---+---+---+---+-------+-----+-------+---|
@@ -103,15 +104,18 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 //   Cmd + Fn + BS or `  -> Option + Backspace      (delete the previous word)
 //   Cmd + BS            -> Option + Delete         (delete the next word; BS sends Delete)
 //   Cmd + K or ,        -> Cmd + Left or Right     (start or end of the line)
+//   Right Control + L   -> Control + Cmd + Q       (lock the screen)
 const key_override_t mac_word_left       = ko_make_basic(MOD_MASK_GUI, KC_LEFT, A(KC_LEFT));
 const key_override_t mac_word_right      = ko_make_basic(MOD_MASK_GUI, KC_RGHT, A(KC_RGHT));
 const key_override_t mac_delete_word_left  = ko_make_basic(MOD_MASK_GUI, KC_BSPC, A(KC_BSPC));
 const key_override_t mac_delete_word_right = ko_make_basic(MOD_MASK_GUI, KC_DEL, A(KC_DEL));
 const key_override_t mac_line_start      = ko_make_basic(MOD_MASK_GUI, KC_K, G(KC_LEFT));
 const key_override_t mac_line_end        = ko_make_basic(MOD_MASK_GUI, KC_COMM, G(KC_RGHT));
+// Only Right Control, the key left of Right Option, locks the screen.
+const key_override_t mac_lock_screen     = ko_make_basic(MOD_BIT(KC_RCTL), KC_L, C(G(KC_Q)));
 
 const key_override_t *key_overrides[] = {
-    &mac_word_left, &mac_word_right, &mac_delete_word_left, &mac_delete_word_right, &mac_line_start, &mac_line_end,
+    &mac_word_left, &mac_word_right, &mac_delete_word_left, &mac_delete_word_right, &mac_line_start, &mac_line_end, &mac_lock_screen,
 };
 
 // The overrides are for macOS only, so they follow the saved default layer.

@@ -48,8 +48,9 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      * LANG2 and LANG1 are the Eisu and Kana keys of macOS.
      * Command with the Fn arrows, Backspace, and Delete moves and deletes by
      * word, Fn + K and , move to the start and end of the line, Command with
-     * them to the start and end of the document, and Right Control + L locks
-     * the screen (see the key overrides).
+     * them to the start and end of the document, Right Control + L locks
+     * the screen, and Fn + I, Print Screen on the HHKB layer, opens the
+     * screenshot tools (see the key overrides).
      |-------+---+---+---+---+---+---+---+---+---+---+-------+-----+-------+---|
      | Esc   | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | -     | =   | \     | ` |
      |-------+---+---+---+---+---+---+---+---+---+---+-------+-----+-------+---|
@@ -107,6 +108,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 //   Fn + K or ,         -> Cmd + Left or Right     (start or end of the line; Fn + K and , are Home and End)
 //   Cmd + Fn + K or ,   -> Cmd + Up or Down        (start or end of the document)
 //   Right Control + L   -> Control + Cmd + Q       (lock the screen)
+//   Fn + I              -> Shift + Cmd + 5         (screenshot tools; Fn + I is Print Screen, which macOS lacks)
 // The replacement goes out in two reports: the modifiers first, then the key.
 // A tool between the keyboard and macOS, such as Karabiner-Elements, may
 // handle the key of a combined report before its modifiers, so Command + Left
@@ -142,11 +144,12 @@ MAC_OVERRIDE(mac_line_start, 0, 0, KC_HOME, G(KC_LEFT), MOD_MASK_GUI);
 MAC_OVERRIDE(mac_line_end, 0, 0, KC_END, G(KC_RGHT), MOD_MASK_GUI);
 // Only Right Control, the key left of Right Option, locks the screen.
 MAC_OVERRIDE(mac_lock_screen, MOD_BIT(KC_RCTL), MOD_BIT(KC_RCTL), KC_L, C(G(KC_Q)), 0);
+MAC_OVERRIDE(mac_screenshot, 0, 0, KC_PSCR, S(G(KC_5)), 0);
 
 const key_override_t *key_overrides[] = {
     &mac_word_left,      &mac_word_right,   &mac_delete_word_left, &mac_delete_word_right,
     &mac_document_start, &mac_document_end, &mac_line_start,       &mac_line_end,
-    &mac_lock_screen,
+    &mac_lock_screen,    &mac_screenshot,
 };
 
 // The overrides are for macOS only, so they follow the saved default layer.

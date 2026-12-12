@@ -49,8 +49,9 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      * Command with the Fn arrows, Backspace, and Delete moves and deletes by
      * word, Fn + K and , move to the start and end of the line, Command with
      * them to the start and end of the document, Right Control + L locks
-     * the screen, and Fn + I, Print Screen on the HHKB layer, opens the
-     * screenshot tools (see the key overrides).
+     * the screen, Fn + I, Print Screen on the HHKB layer, opens the
+     * screenshot tools, and Right Control with the Fn arrows sends the
+     * window keys (see the key overrides).
      |-------+---+---+---+---+---+---+---+---+---+---+-------+-----+-------+---|
      | Esc   | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | -     | =   | \     | ` |
      |-------+---+---+---+---+---+---+---+---+---+---+-------+-----+-------+---|
@@ -109,6 +110,18 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 //   Cmd + Fn + K or ,   -> Cmd + Up or Down        (start or end of the document)
 //   Right Control + L   -> Control + Cmd + Q       (lock the screen)
 //   Fn + I              -> Shift + Cmd + 5         (screenshot tools; Fn + I is Print Screen, which macOS lacks)
+//   Right Control + Fn + ; ' [ / -> Control + Option + Cmd + the arrow
+//                       (place the window on the left or right half, fill the screen with it,
+//                       or return it to its previous size, once BashStock's
+//                       mac.window.set-tiling-shortcuts assigns these keys)
+//   Right Control + Cmd + Fn + ; ' [ / -> Control + the arrow
+//                       (the spaces on the left and right, Mission Control, and the windows
+//                       of the front application, the macOS defaults)
+// Some applications, such as Electron ones, take Control and the arrows for
+// themselves before the window shortcuts see them, but they leave keys with
+// Command to them. With Command, the arrows are replaced before the Command
+// overrides above, which would turn Command + Left and Right into Option.
+// Shift or Option keeps the original combination.
 // The replacement goes out in two reports: the modifiers first, then the key.
 // A tool between the keyboard and macOS, such as Karabiner-Elements, may
 // handle the key of a combined report before its modifiers, so Command + Left
@@ -145,12 +158,29 @@ MAC_OVERRIDE(mac_line_end, 0, 0, KC_END, G(KC_RGHT), MOD_MASK_GUI);
 // Only Right Control, the key left of Right Option, locks the screen.
 MAC_OVERRIDE(mac_lock_screen, MOD_BIT(KC_RCTL), MOD_BIT(KC_RCTL), KC_L, C(G(KC_Q)), 0);
 MAC_OVERRIDE(mac_screenshot, 0, 0, KC_PSCR, S(G(KC_5)), 0);
+// Right Control stays held, so it is the Control of the replacement.
+#define MAC_WINDOW_OVERRIDE(name, trigger_key) MAC_OVERRIDE(name, MOD_BIT(KC_RCTL), 0, trigger_key, A(G(trigger_key)), MOD_MASK_SHIFT | MOD_MASK_GUI | MOD_MASK_ALT)
+#define MAC_SPACE_OVERRIDE(name, trigger_key) MAC_OVERRIDE(name, MOD_BIT(KC_RCTL) | MOD_MASK_GUI, MOD_MASK_GUI, trigger_key, trigger_key, MOD_MASK_SHIFT | MOD_MASK_ALT)
+MAC_WINDOW_OVERRIDE(mac_tile_left, KC_LEFT);
+MAC_WINDOW_OVERRIDE(mac_tile_right, KC_RGHT);
+MAC_WINDOW_OVERRIDE(mac_fill, KC_UP);
+MAC_WINDOW_OVERRIDE(mac_restore, KC_DOWN);
+MAC_SPACE_OVERRIDE(mac_space_left, KC_LEFT);
+MAC_SPACE_OVERRIDE(mac_space_right, KC_RGHT);
+MAC_SPACE_OVERRIDE(mac_mission_control, KC_UP);
+MAC_SPACE_OVERRIDE(mac_app_windows, KC_DOWN);
 
+// The first override that matches wins, so Right Control + Command and the
+// arrows come before Command and the arrows.
+// clang-format off
 const key_override_t *key_overrides[] = {
+    &mac_space_left,     &mac_space_right,  &mac_mission_control,  &mac_app_windows,
+    &mac_tile_left,      &mac_tile_right,   &mac_fill,             &mac_restore,
     &mac_word_left,      &mac_word_right,   &mac_delete_word_left, &mac_delete_word_right,
     &mac_document_start, &mac_document_end, &mac_line_start,       &mac_line_end,
     &mac_lock_screen,    &mac_screenshot,
 };
+// clang-format on
 
 // The overrides are for macOS only, so they follow the saved default layer.
 layer_state_t default_layer_state_set_user(layer_state_t state) {

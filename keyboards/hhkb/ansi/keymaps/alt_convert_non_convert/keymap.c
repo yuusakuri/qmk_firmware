@@ -49,8 +49,9 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      * Command with the Fn arrows, Backspace, and Delete moves and deletes by
      * word, Fn + K and , move to the start and end of the line, Command with
      * them to the start and end of the document, Right Control + L locks
-     * the screen, and Fn + I, Print Screen on the HHKB layer, opens the
-     * screenshot tools (see the key overrides).
+     * the screen, Fn + I, Print Screen on the HHKB layer, opens the
+     * screenshot tools, Right Control with the Fn Up and Down sends the
+     * window keys, and F11 switches full screen (see the key overrides).
      |-------+---+---+---+---+---+---+---+---+---+---+-------+-----+-------+---|
      | Esc   | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | -     | =   | \     | ` |
      |-------+---+---+---+---+---+---+---+---+---+---+-------+-----+-------+---|
@@ -109,6 +110,15 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 //   Cmd + Fn + K or ,   -> Cmd + Up or Down        (start or end of the document)
 //   Right Control + L   -> Control + Cmd + Q       (lock the screen)
 //   Fn + I              -> Shift + Cmd + 5         (screenshot tools; Fn + I is Print Screen, which macOS lacks)
+//   Right Control + Fn + [ or / -> Control + Option + Cmd + Up or Down
+//                       (fill the screen with the window, or return it to its previous size,
+//                       once BashStock's mac.window.set-tiling-shortcuts assigns these keys)
+//   F11 (Fn + -)        -> Control + Cmd + F       (enter or exit full screen)
+// Right Control + Up and Down without Shift, Command, or Option are replaced,
+// so Right Control + Command + Up and Down still reach macOS for Mission
+// Control. Some applications, such as Electron ones, take Control + Up and
+// Down for themselves before the menus see them, but they leave keys with
+// Command to the menus. F11 is replaced only without modifiers.
 // The replacement goes out in two reports: the modifiers first, then the key.
 // A tool between the keyboard and macOS, such as Karabiner-Elements, may
 // handle the key of a combined report before its modifiers, so Command + Left
@@ -145,11 +155,16 @@ MAC_OVERRIDE(mac_line_end, 0, 0, KC_END, G(KC_RGHT), MOD_MASK_GUI);
 // Only Right Control, the key left of Right Option, locks the screen.
 MAC_OVERRIDE(mac_lock_screen, MOD_BIT(KC_RCTL), MOD_BIT(KC_RCTL), KC_L, C(G(KC_Q)), 0);
 MAC_OVERRIDE(mac_screenshot, 0, 0, KC_PSCR, S(G(KC_5)), 0);
+// Right Control stays held, so it is the Control of the replacement.
+MAC_OVERRIDE(mac_fill, MOD_BIT(KC_RCTL), 0, KC_UP, A(G(KC_UP)), MOD_MASK_SHIFT | MOD_MASK_GUI | MOD_MASK_ALT);
+MAC_OVERRIDE(mac_restore, MOD_BIT(KC_RCTL), 0, KC_DOWN, A(G(KC_DOWN)), MOD_MASK_SHIFT | MOD_MASK_GUI | MOD_MASK_ALT);
+MAC_OVERRIDE(mac_full_screen, 0, 0, KC_F11, C(G(KC_F)), MOD_MASK_CSAG);
 
 const key_override_t *key_overrides[] = {
     &mac_word_left,      &mac_word_right,   &mac_delete_word_left, &mac_delete_word_right,
     &mac_document_start, &mac_document_end, &mac_line_start,       &mac_line_end,
-    &mac_lock_screen,    &mac_screenshot,
+    &mac_lock_screen,    &mac_screenshot,   &mac_fill,             &mac_restore,
+    &mac_full_screen,
 };
 
 // The overrides are for macOS only, so they follow the saved default layer.

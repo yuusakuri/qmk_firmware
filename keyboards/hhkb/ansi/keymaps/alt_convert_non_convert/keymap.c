@@ -50,7 +50,9 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
      * word, Fn + K and , move to the start and end of the line, Command with
      * them to the start and end of the document, Right Control + L locks
      * the screen, and Fn + I, Print Screen on the HHKB layer, opens the
-     * screenshot tools (see the key overrides).
+     * screenshot tools. Right Control with the Fn arrows tiles and restores
+     * the front window, and Right Control + Command with Fn + ; or ' switches
+     * to the desktop on the left or right (see the key overrides).
      |-------+---+---+---+---+---+---+---+---+---+---+-------+-----+-------+---|
      | Esc   | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 | -     | =   | \     | ` |
      |-------+---+---+---+---+---+---+---+---+---+---+-------+-----+-------+---|
@@ -98,7 +100,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS)};
 // clang-format on
 
-// Text navigation on the MAC layer.
+// Text navigation, window tiling, and desktops on the MAC layer.
 // The key left of A is Command there and the key right of Left Option is Fn,
 // so the Windows and Linux text keys are sent as their macOS equivalents.
 // Shift is passed through, so Shift selects as it moves.
@@ -109,6 +111,12 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 //   Cmd + Fn + K or ,   -> Cmd + Up or Down        (start or end of the document)
 //   Right Control + L   -> Control + Cmd + Q       (lock the screen)
 //   Fn + I              -> Shift + Cmd + 5         (screenshot tools; Fn + I is Print Screen, which macOS lacks)
+//   Right Control + Fn + ; or '   -> Globe + Control + Left or Right  (tile the window to the left or right half)
+//   Right Control + Fn + [        -> Globe + Control + F              (fill the screen)
+//   Right Control + Fn + /        -> Globe + Control + R              (return to the previous size)
+//   Right Control + Cmd + Fn + ; or ' -> Control + Left or Right      (desktop on the left or right)
+// Window tiling takes Right Control without Shift, Command, or Option, so
+// Control + Shift + Left and the other combinations keep their meaning.
 // The replacement goes out in two reports: the modifiers first, then the key.
 // A tool between the keyboard and macOS, such as Karabiner-Elements, may
 // handle the key of a combined report before its modifiers, so Command + Left
@@ -124,6 +132,35 @@ static bool mac_send_modifiers_first(bool activated, void *context) {
     return false;
 }
 
+// macOS tiles windows with Fn + Control and the arrows, F, or R. The HHKB has
+// no Fn modifier for macOS, so Globe, the AC Keyboard Layout Select usage that
+// Apple keyboards send for their Fn key, is held while the key is pressed.
+// Right Control stays held, so it is the Control of the shortcut. Globe goes
+// out in the consumer report and the key in the keyboard report, so each
+// report gets time to arrive before the next one.
+static bool mac_send_with_globe(bool activated, void *context) {
+    const uint16_t key = *(const uint16_t *)context;
+    if (activated) {
+        host_consumer_send(AC_NEXT_KEYBOARD_LAYOUT_SELECT);
+        wait_ms(10);
+        register_code16(key);
+    } else {
+        unregister_code16(key);
+        wait_ms(10);
+        host_consumer_send(0);
+    }
+    return false;
+}
+
+// clang-format off
+#define MAC_GLOBE_OVERRIDE(name, trigger_key, key)                                                                   \
+    static const uint16_t name##_keycode = key;                                                                      \
+    const key_override_t  name           = {.trigger_mods = MOD_BIT(KC_RCTL), .layers = ~0,                          \
+                                            .negative_mod_mask = MOD_MASK_SHIFT | MOD_MASK_GUI | MOD_MASK_ALT,      \
+                                            .suppressed_mods = 0, .options = ko_options_default,                     \
+                                            .custom_action = mac_send_with_globe, .context = (void *)&name##_keycode, \
+                                            .trigger = trigger_key, .replacement = key, .enabled = NULL}
+
 // The suppressed modifiers are the trigger modifiers that the replacement does
 // not keep; a kept modifier, such as Command for Command + Up, stays pressed.
 #define MAC_OVERRIDE(name, mods, suppressed, trigger_key, replacement_key, negative)                               \
@@ -133,8 +170,18 @@ static bool mac_send_modifiers_first(bool activated, void *context) {
                                             .custom_action = mac_send_modifiers_first, .context = (void *)&name##_keycode, \
                                             .trigger = trigger_key, .replacement = replacement_key, .enabled = NULL}
 
-MAC_OVERRIDE(mac_word_left, MOD_MASK_GUI, MOD_MASK_GUI, KC_LEFT, A(KC_LEFT), 0);
-MAC_OVERRIDE(mac_word_right, MOD_MASK_GUI, MOD_MASK_GUI, KC_RGHT, A(KC_RGHT), 0);
+MAC_GLOBE_OVERRIDE(mac_tile_left, KC_LEFT, C(KC_LEFT));
+MAC_GLOBE_OVERRIDE(mac_tile_right, KC_RGHT, C(KC_RGHT));
+MAC_GLOBE_OVERRIDE(mac_fill, KC_UP, C(KC_F));
+MAC_GLOBE_OVERRIDE(mac_restore, KC_DOWN, C(KC_R));
+// Command is released and Right Control stays, so macOS gets Control + Left or Right.
+MAC_OVERRIDE(mac_desktop_left, MOD_BIT(KC_RCTL) | MOD_MASK_GUI, MOD_MASK_GUI, KC_LEFT, C(KC_LEFT),
+             MOD_MASK_SHIFT | MOD_MASK_ALT);
+MAC_OVERRIDE(mac_desktop_right, MOD_BIT(KC_RCTL) | MOD_MASK_GUI, MOD_MASK_GUI, KC_RGHT, C(KC_RGHT),
+             MOD_MASK_SHIFT | MOD_MASK_ALT);
+// With Control, Command + Left and Right switch desktops instead of moving by word.
+MAC_OVERRIDE(mac_word_left, MOD_MASK_GUI, MOD_MASK_GUI, KC_LEFT, A(KC_LEFT), MOD_MASK_CTRL);
+MAC_OVERRIDE(mac_word_right, MOD_MASK_GUI, MOD_MASK_GUI, KC_RGHT, A(KC_RGHT), MOD_MASK_CTRL);
 MAC_OVERRIDE(mac_delete_word_left, MOD_MASK_GUI, MOD_MASK_GUI, KC_BSPC, A(KC_BSPC), 0);
 MAC_OVERRIDE(mac_delete_word_right, MOD_MASK_GUI, MOD_MASK_GUI, KC_DEL, A(KC_DEL), 0);
 MAC_OVERRIDE(mac_document_start, MOD_MASK_GUI, 0, KC_HOME, G(KC_UP), 0);
@@ -147,10 +194,12 @@ MAC_OVERRIDE(mac_lock_screen, MOD_BIT(KC_RCTL), MOD_BIT(KC_RCTL), KC_L, C(G(KC_Q
 MAC_OVERRIDE(mac_screenshot, 0, 0, KC_PSCR, S(G(KC_5)), 0);
 
 const key_override_t *key_overrides[] = {
-    &mac_word_left,      &mac_word_right,   &mac_delete_word_left, &mac_delete_word_right,
-    &mac_document_start, &mac_document_end, &mac_line_start,       &mac_line_end,
-    &mac_lock_screen,    &mac_screenshot,
+    &mac_tile_left,        &mac_tile_right,        &mac_fill,           &mac_restore,
+    &mac_desktop_left,     &mac_desktop_right,     &mac_word_left,      &mac_word_right,
+    &mac_delete_word_left, &mac_delete_word_right, &mac_document_start, &mac_document_end,
+    &mac_line_start,       &mac_line_end,          &mac_lock_screen,    &mac_screenshot,
 };
+// clang-format on
 
 // The overrides are for macOS only, so they follow the saved default layer.
 layer_state_t default_layer_state_set_user(layer_state_t state) {

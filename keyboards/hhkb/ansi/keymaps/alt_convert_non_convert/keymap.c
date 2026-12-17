@@ -110,6 +110,7 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 //   Cmd + Fn + K or ,   -> Cmd + Up or Down        (start or end of the document)
 //   Right Control + L   -> Control + Cmd + Q       (lock the screen)
 //   Fn + I              -> Shift + Cmd + 5         (screenshot tools; Fn + I is Print Screen, which macOS lacks)
+//   Fn + - (F11)        -> Control + Cmd + F       (toggle full screen)
 //   Right Control + Fn + ; ' [ / -> Control + Option + Cmd + the arrow
 //                       (place the window on the left or right half, fill the screen with it,
 //                       or return it to its previous size, once BashStock's
@@ -158,6 +159,7 @@ MAC_OVERRIDE(mac_line_end, 0, 0, KC_END, G(KC_RGHT), MOD_MASK_GUI);
 // Only Right Control, the key left of Right Option, locks the screen.
 MAC_OVERRIDE(mac_lock_screen, MOD_BIT(KC_RCTL), MOD_BIT(KC_RCTL), KC_L, C(G(KC_Q)), 0);
 MAC_OVERRIDE(mac_screenshot, 0, 0, KC_PSCR, S(G(KC_5)), 0);
+MAC_OVERRIDE(mac_full_screen, 0, 0, KC_F11, LCTL(LGUI(KC_F)), MOD_MASK_CTRL | MOD_MASK_SHIFT | MOD_MASK_ALT | MOD_MASK_GUI);
 // Right Control stays held, so it is the Control of the replacement.
 #define MAC_WINDOW_OVERRIDE(name, trigger_key) MAC_OVERRIDE(name, MOD_BIT(KC_RCTL), 0, trigger_key, A(G(trigger_key)), MOD_MASK_SHIFT | MOD_MASK_GUI | MOD_MASK_ALT)
 #define MAC_SPACE_OVERRIDE(name, trigger_key) MAC_OVERRIDE(name, MOD_BIT(KC_RCTL) | MOD_MASK_GUI, MOD_MASK_GUI, trigger_key, trigger_key, MOD_MASK_SHIFT | MOD_MASK_ALT)
@@ -178,7 +180,7 @@ const key_override_t *key_overrides[] = {
     &mac_tile_left,      &mac_tile_right,   &mac_fill,             &mac_restore,
     &mac_word_left,      &mac_word_right,   &mac_delete_word_left, &mac_delete_word_right,
     &mac_document_start, &mac_document_end, &mac_line_start,       &mac_line_end,
-    &mac_lock_screen,    &mac_screenshot,
+    &mac_lock_screen,    &mac_screenshot,  &mac_full_screen,
 };
 // clang-format on
 
